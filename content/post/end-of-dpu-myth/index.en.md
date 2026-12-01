@@ -181,6 +181,45 @@ any design flaw ships as an erratum and stays for the product's
 whole generation. A software defect is a hotfix; a hardware defect
 is a generation.
 
+(The following was added on December 1.)
+
+Under new workloads — serverless functions and agent sandboxes —
+this irreversibility turns into two concrete costs, for they have
+pushed both instance creation speed and per-host instance density
+to a new scale.
+
+Density is capped by the bus. Firecracker's overhead is
+[<5 MiB per microVM, thousands per server](https://firecracker-microvm.github.io/),
+and agent sandboxes such as E2B are built on it. Every virtual
+device a DPU presents, by contrast, is a real PCIe function:
+BlueField-3's virtio-net emulation caps at
+[31 static PFs, 31 hotplug PFs, 1008 VFs](https://networking-docs.nvidia.com/doca/archive/3-5-0/doca-virtio-net-service-guide),
+and total functions toward the host must not exceed 1008 either.
+Only the hotplug path can churn with instances — at most 31 slots,
+subject to host PCIe resources, which NVIDIA's own guide says may
+yield fewer or none; VF counts are fixed in firmware config, and
+changing them takes a full card reset. **A thousand-instance
+elastic workload gets 31 dynamic device slots.** A software virtio
+device is just a pair of ring queues in memory; its count is never
+governed by the bus.
+
+Provisioning is measured in seconds. Same Firecracker
+sheet: [150 microVMs created per second, boot <125 ms](https://firecracker-microvm.github.io/);
+E2B's own case study puts a fresh sandbox at
+[~150 ms](https://e2b.dev/customers/how-manus-uses-e2b-to-provide-agents-with-virtual-computers).
+Creating one hotplug virtio-net device on BlueField walks a whole
+chain — on-card controller, OVS wiring, host PCIe enumeration,
+driver probe; bulk VF creation is slower still: NVIDIA's own guide
+says [504 VFs may take 5 minutes](https://networking-docs.nvidia.com/doca/archive/3-5-0/doca-virtio-net-service-guide),
+about 0.6 s each — roughly two orders of magnitude slower, and
+that is device readiness alone, before the instance even boots.
+VFs cannot be added or removed one at a time either; the whole
+batch must be torn down to zero and rebuilt. **For instances that
+live and die in milliseconds, device provisioning is itself the
+slowest cold start.**
+
+(End of the December 1 addition.)
+
 **One more failure domain per server.** Merchant DPUs generally run
 a full Linux distribution on-card — kernel CVEs and firmware
 updates are all still there, just moved onto a device with worse

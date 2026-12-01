@@ -142,6 +142,44 @@ queue、支持多少 VF，在出厂那一刻就已固定；
 一代产品。而软件方案的缺陷则是一次
 hotfix。
 
+（以下为 12 月 1 日补充。）
+
+这份不可逆，在函数计算与 agent sandbox
+这类新负载下化作两笔具体的代价——它们
+把实例创建速度和单机实例密度同时推到了
+新量级。
+
+密度被总线封顶。Firecracker 每个
+microVM 开销 [<5 MiB，单机可容纳数千个](https://firecracker-microvm.github.io/)，
+E2B 等 agent sandbox 正构建其上。而 DPU
+呈现的每个虚拟设备都是一个真实 PCIe
+function：BlueField-3 的 virtio-net 仿真
+[上限 31 个静态 PF、31 个热插 PF、1008 个 VF](https://networking-docs.nvidia.com/doca/archive/3-5-0/doca-virtio-net-service-guide)，
+对外 function 总数同样不得超过 1008。
+能随实例动态生灭的只有热插路径，槽位
+上限 31，还取决于宿主 PCIe 资源，官方
+明言可能更少甚至为零；VF 数量则在固件
+配置时定死，改动要整卡重置。**千级密度
+的弹性负载，动态设备槽位只有 31 个。**
+软件 virtio 设备只是内存里的一对 ring
+queue，数量从来不受总线管辖。
+
+供给以秒计。还是 Firecracker 的
+清单：[每秒创建 150 个 microVM，启动 <125 ms](https://firecracker-microvm.github.io/)；
+E2B 官方口径约 [150 ms 拉起一个 sandbox](https://e2b.dev/customers/how-manus-uses-e2b-to-provide-agents-with-virtual-computers)。
+而 BlueField 上创建一个热插 virtio-net
+设备，要走卡上 controller、OVS 接线、
+宿主 PCIe 枚举与驱动 probe 一整条链；
+批量建 VF 更慢，NVIDIA 官方文档写明
+[504 个 VF 可能要 5 分钟](https://networking-docs.nvidia.com/doca/archive/3-5-0/doca-virtio-net-service-guide)，
+平均每个约 0.6 秒，慢约两个数量级——这
+还只是设备就绪，不含实例启动。且 VF
+不支持逐个动态增删，只能整批清零重建。
+**对毫秒级生灭的实例，设备供给本身就是
+最慢的冷启动。**
+
+（12 月 1 日补充至此。）
+
 **每台服务器新增一个故障域。** 商用 DPU 普遍在
 卡上跑着完整的 Linux 发行版，内核 CVE、固件升级
 一样不少，只是从宿主挪到了工具链更差、发布节奏
