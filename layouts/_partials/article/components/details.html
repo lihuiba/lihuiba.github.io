@@ -25,6 +25,12 @@
         <h3 class="article-subtitle">
             {{ . }}
         </h3>
+        {{ else }}
+        {{ with $Page.Summary }}
+        <div class="article-subtitle article-summary">
+            {{ . | replaceRE "(?s)\\A\\s*<h[1-6][^>]*>.*?</h[1-6]>" "" | safeHTML }}
+        </div>
+        {{ end }}
         {{ end }}
     </div>
 

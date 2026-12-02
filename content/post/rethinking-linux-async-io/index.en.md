@@ -13,6 +13,8 @@ reported at the time][2]): submit with io_submit, reap with
 io_getevents, and a single thread could drive a great deal of I/O. It
 looked the part.
 
+<!--more-->
+
 On the early official status page the maintainer kept a list, one
 column for "what works" and one for "what does not." In the second
 column: file reads and writes without O_DIRECT do not raise an error —

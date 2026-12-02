@@ -12,3 +12,17 @@
 :root:not([data-scheme="dark"]) #main-menu li:not(.current) a {
     color: #000;
 }
+
+/// 首页摘要：无 description 时回退到 .Summary，
+/// 内容被包在 <p> 里且含参考链接。去掉 <p> 默认外边距，
+/// 让链接继承副标题的次要文字色，避免在卡片里过于抢眼。
+.article-summary {
+    p {
+        margin: 0;
+    }
+
+    a.link {
+        color: inherit;
+        text-decoration: underline;
+    }
+}
